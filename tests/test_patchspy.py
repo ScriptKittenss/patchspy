@@ -1,0 +1,188 @@
+"""Tests on real programs: two small Windows ones in examples/, and Linux ones built here."""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from patchspy import cli
+from patchspy.loader import NotAProgram, clean, load
+from patchspy.match import Matcher
+from patchspy.powers import gained
+from patchspy.report import compare
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
+OLD, NEW = EXAMPLES / "notes-1.exe", EXAMPLES / "notes-2.exe"
+
+C_SOURCE = """
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#define KEEP __attribute__((noinline))
+char title[32];
+KEEP int add(int a, int b) { return a * 3 + b; }
+KEEP int name_length(const char *s) { int n = 0; while (s[n] && s[n] != ' ') n++; return n; }
+KEEP void copy(const char *from, int n) {
+#if FIXED
+    if (n > 31) n = 31;
+#endif
+    memcpy(title, from, n);
+}
+KEEP int show(const char *s) { printf("title %s, from %s\\n", title, s); return add(name_length(s), 4); }
+#if FIXED
+KEEP int extra(int x) { while (x > 9) x = x / 3 + add(x, 1) % 7; printf("extra %d\\n", x); return x; }
+#endif
+int main(int argc, char **argv) {
+    if (argc < 2) return 1;
+    copy(argv[1], name_length(argv[1]));
+#if FIXED
+    extra(argc);
+#endif
+    return show(argv[0]);
+}
+"""
+
+
+@pytest.fixture(scope="session")
+def linux(tmp_path_factory):
+    gcc, strip = shutil.which("gcc"), shutil.which("strip")
+    if not sys.platform.startswith("linux") or not gcc or not strip:
+        pytest.skip("needs Linux with gcc and strip")
+    folder = tmp_path_factory.mktemp("elf")
+    (folder / "a.c").write_text(C_SOURCE)
+    for name, fixed in (("old", 0), ("new", 1)):
+        subprocess.run(
+            [gcc, "-O2", f"-DFIXED={fixed}", "-o", folder / name, folder / "a.c"], check=True
+        )
+        subprocess.run([strip, "-o", folder / f"{name}.stripped", folder / name], check=True)
+    if load(folder / "old").arch != "x64":
+        pytest.skip("code is compared on x86 and x64 only")
+    return folder
+
+
+def test_windows_example_new_powers_and_text():
+    rep = compare(load(OLD), load(NEW))
+    assert list(rep.gained) == ["talk to the network"]
+    assert rep.libraries == (["wininet.dll"], [])
+    assert rep.strings[0][0] == "https://updates.example.com/notes/latest"
+
+
+def test_windows_example_finds_the_fix_first():
+    code = compare(load(OLD), load(NEW)).code
+    assert (len(code.changed), len(code.added), len(code.removed), code.same) == (2, 1, 0, 2)
+    fix = code.changed[0]
+    assert fix.new_checks == 1
+    assert any(line.text.startswith("cmp") and "0x1f" in line.text for line in fix.added)
+
+
+def test_same_file_has_no_changes():
+    rep = compare(load(OLD), load(OLD))
+    assert rep.identical
+    assert not rep.code.changed and not rep.code.added and not rep.code.removed
+
+
+def test_linux_functions_are_paired_without_names(linux):
+    """Pair the stripped files, then use the names in the full ones to check every pair."""
+    names = [{f.addr: f.name for f in load(linux / n).functions} for n in ("old", "new")]
+    matcher = Matcher(load(linux / "old.stripped"), load(linux / "new.stripped"))
+    diff = matcher.run()
+    pairs = {names[0][a]: names[1][g.addr] for a, g in matcher.to_new.items() if names[0].get(a)}
+    assert all(a == b for a, b in pairs.items())
+    assert {"add", "name_length", "copy", "show", "main"} <= pairs.keys()
+    assert "extra" in [names[1].get(f.addr) for f in diff.added]
+    assert {names[1][c.new.addr] for c in diff.changed} == {"copy", "main"}
+
+
+def test_only_changed_text_is_told_apart(tmp_path):
+    data = OLD.read_bytes()
+    changed = tmp_path / "text.exe"
+    changed.write_bytes(data.replace(b"Notes 1.0\0", b"Notes 1.5\0"))
+    code = compare(load(OLD), load(changed)).code
+    assert [c.kind for c in code.changed] == ["text"]
+
+
+def test_json(capsys):
+    assert cli.main([str(OLD), str(NEW), "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["can_now"] and out["functions"]["changed"][0]["new_checks"] == 1
+
+
+def test_screen_and_html(capsys, tmp_path):
+    page = tmp_path / "r.html"
+    assert cli.main([str(OLD), str(NEW), "--all", "--html", str(page)]) == 0
+    assert "talk to the network" in capsys.readouterr().out
+    assert "talk to the network" in page.read_text(encoding="utf-8")
+
+
+def test_long_hints_do_not_squeeze_the_names(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "80")
+    cli.main([str(OLD), str(NEW)])
+    assert "+  sub_140001130" in capsys.readouterr().out
+
+
+def test_one_function_by_address(capsys):
+    assert cli.main([str(OLD), str(NEW), "-f", "0x140001000"]) == 0
+    out = capsys.readouterr().out
+    assert "1 new check" in out and "entry_point" not in out
+
+
+def test_git_driver_shows_the_name_in_the_project(capsys):
+    args = ["--git", "bin/notes.exe", str(OLD), "aaa", "100644", str(NEW), "bbb", "100644"]
+    assert cli.main(args) == 0
+    assert "bin/notes.exe" in capsys.readouterr().out
+    args = ["--git", "bin/notes.exe", "/dev/null", ".", ".", str(NEW), "bbb", "100644"]
+    assert cli.main(args) == 0
+    assert "added" in capsys.readouterr().out
+
+
+def test_other_files_get_a_clear_message(tmp_path, capsys):
+    text = tmp_path / "hello.txt"
+    text.write_text("hello")
+    with pytest.raises(NotAProgram):
+        load(text)
+    assert cli.main([str(text), str(NEW)]) == 2
+    assert "not a Windows (PE) or Linux (ELF) program" in capsys.readouterr().err.replace("\n", " ")
+
+
+@pytest.mark.parametrize("cut", [2, 64, 200, 500, 1100, 1700])
+def test_cut_files_never_crash(tmp_path, cut):
+    broken = tmp_path / "cut.exe"
+    broken.write_bytes(NEW.read_bytes()[:cut])
+    try:
+        compare(load(OLD), load(broken))
+    except NotAProgram:
+        pass
+
+
+def test_escape_codes_in_names_are_removed():
+    assert clean(b"evil\x1b[31mname") == "evil?[31mname"
+
+
+def test_powers_look_at_whole_names():
+    assert gained(set(), {"KERNEL32!GetSystemTime", "disconnect"}) == {}
+    assert list(gained(set(), {"KERNEL32!CreateProcessW"})) == ["start other programs"]
+
+
+def test_inside_real_git(tmp_path):
+    git = shutil.which("git")
+    if not git:
+        pytest.skip("needs git")
+
+    def run(*args):
+        return subprocess.run([git, *args], cwd=tmp_path, check=True, capture_output=True, text=True,
+                              encoding="utf-8").stdout
+
+    run("init", "-q")
+    run("config", "diff.patchspy.command", f'"{Path(sys.executable).as_posix()}" -m patchspy --git')
+    (tmp_path / ".gitattributes").write_text("*.exe diff=patchspy\n")
+    shutil.copy(OLD, tmp_path / "notes.exe")
+    run("add", ".")
+    run("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "one")
+    shutil.copy(NEW, tmp_path / "notes.exe")
+    shown = run("diff")
+    if "Binary files" in shown:
+        pytest.skip("this git does not run outside diff programs")
+    assert "talk to the network" in shown
