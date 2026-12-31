@@ -110,6 +110,18 @@ def test_json(capsys):
     assert out["can_now"] and out["functions"]["changed"][0]["new_checks"] == 1
 
 
+def test_exit_code_flag(tmp_path, capsys):
+    assert cli.main([str(OLD), str(NEW), "--exit-code"]) == 1
+    capsys.readouterr()
+    assert cli.main([str(OLD), str(NEW), "--json", "--exit-code"]) == 1
+    assert json.loads(capsys.readouterr().out)["identical"] is False
+    assert cli.main([str(OLD), str(OLD), "--exit-code"]) == 0
+    capsys.readouterr()
+    missing = tmp_path / "missing.exe"
+    assert cli.main([str(missing), str(NEW), "--exit-code"]) == 2
+    assert "patchspy:" in capsys.readouterr().err
+
+
 def test_screen_and_html(capsys, tmp_path):
     page = tmp_path / "r.html"
     assert cli.main([str(OLD), str(NEW), "--all", "--html", str(page)]) == 0
