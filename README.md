@@ -1,6 +1,6 @@
 # patchspy
 
-**See what an update really changed inside a program.** Like `git diff`, but for `.exe`, `.dll` and Linux programs.
+**See what an update really changed inside a program.** Compare two versions of an `.exe`, a `.dll` or a Linux program from the command line. Like `git diff`, but for binaries.
 
 ![patchspy comparing two versions of a small app: the new one can talk to the network, and one function got a new check](docs/demo.gif)
 
@@ -42,7 +42,7 @@ A `.whl` file is a zip. Take `PIL/_webp.cp311-win_amd64.pyd` out of each one and
 | `patchspy old.dll new.dll --all` | every changed function in full |
 | `patchspy old.dll new.dll -f 180031360` | one function, by address or name |
 | `patchspy old.exe new.exe --html report.html` | a page you can share |
-| `patchspy old.exe new.exe --json` | everything as data, for scripts |
+| `patchspy old.exe new.exe --json` | everything as data, for scripts ([all fields](docs/json.md)) |
 | `patchspy old.exe new.exe --no-code` | skip the code, for very big files |
 
 To see it inside `git diff`, run this once:
@@ -82,6 +82,8 @@ A 0.5 MB file takes about a second, a 5 MB one about 6 seconds, and a 26 MB one 
 - **Replace the big tools.** [BinDiff](https://github.com/google/bindiff), [Diaphora](https://github.com/joxeankoret/diaphora) and [ghidriff](https://github.com/clearbluejar/ghidriff) go much deeper, together with a disassembler. patchspy is for the first look.
 
 ## Help out
+
+New to open source? Pick a [good first issue](https://github.com/ScriptKittenss/patchspy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and say hi in it.
 
 Found two files that it gets wrong? [Open an issue](https://github.com/ScriptKittenss/patchspy/issues) and say where to download them. That is the most useful thing you can send.
 
