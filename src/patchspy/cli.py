@@ -46,6 +46,8 @@ def parser() -> argparse.ArgumentParser:
                    help="also show lines where only registers or stack positions differ")
     p.add_argument("--no-code", action="store_true", help="skip the code, for very big files")
     p.add_argument("--json", action="store_true", help="print everything as JSON")
+    p.add_argument("--exit-code", action="store_true",
+                   help="exit 1 when the two files differ, 0 when identical (2 on errors)")
     p.add_argument("--html", metavar="FILE", help="also save the report as a web page")
     p.add_argument("--version", action="version", version=f"patchspy {__version__}")
     return p
@@ -78,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         json.dump(as_dict(rep), sys.stdout, indent=2)
         print()
-        return 0
+        return 1 if args.exit_code and not rep.identical else 0
     everything = args.all or bool(args.function)
     options = {
         "top": 10**6 if args.all else max(args.top, 0),
@@ -93,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         show(rep, page, **options)
         Path(args.html).write_text(page.export_html(theme=_theme()), encoding="utf-8")
         err.print(f"Saved {args.html}", highlight=False, markup=False)
-    return 0
+    return 1 if args.exit_code and not rep.identical else 0
 
 
 _NOTHING = ("/dev/null", "nul", "NUL")
