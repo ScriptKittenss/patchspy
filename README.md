@@ -43,6 +43,7 @@ A `.whl` file is a zip. Take `PIL/_webp.cp311-win_amd64.pyd` out of each one and
 | `patchspy old.dll new.dll -f 180031360` | one function, by address or name |
 | `patchspy old.exe new.exe --html report.html` | a page you can share |
 | `patchspy old.exe new.exe --json` | everything as data, for scripts ([all fields](docs/json.md)) |
+| `patchspy old.exe new.exe --exit-code` | exit 1 when the files differ, 0 when they are the same |
 | `patchspy old.exe new.exe --no-code` | skip the code, for very big files |
 
 To see it inside `git diff`, run this once:
