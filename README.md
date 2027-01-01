@@ -11,6 +11,8 @@ patchspy old.exe new.exe
 
 You need Python 3.10 or newer. No Ghidra, no IDA, no source code. patchspy only reads the two files, it never runs them.
 
+Having trouble installing or running patchspy? See the [Troubleshooting Guide](docs/troubleshooting.md).
+
 ## What it tells you
 
 - **New powers.** "It can now talk to the network", "start other programs", "watch the keyboard", and the system functions behind it.
