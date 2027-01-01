@@ -2,20 +2,25 @@
 
 ## Python version is too old
 
-patchspy requires Python 3.10 or newer. Check which version your `python`
-command runs:
+patchspy requires Python 3.10 or newer. With an older Python, the install stops
+with a message like this:
+
+```text
+ERROR: Package 'patchspy' requires a different Python: 3.9.18 not in '>=3.10'
+```
+
+Check which version your `python` command runs:
 
 ```text
 python --version
 ```
 
-If it reports a version older than 3.10, install Python 3.10 or newer and use
-that interpreter for both installation and execution. From the repository
-root, install and try the example:
+If it is older than 3.10, install a newer Python, then use it to install and
+run patchspy:
 
 ```console
 python -m pip install https://github.com/ScriptKittenss/patchspy/archive/main.zip
-python -m patchspy examples/notes-1.exe examples/notes-2.exe
+python -m patchspy old.exe new.exe
 ```
 
 ## `patchspy` command not found
