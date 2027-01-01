@@ -25,23 +25,24 @@ python -m patchspy old.exe new.exe
 
 ## `patchspy` command not found
 
+After installing, the terminal can't find the command:
+
+```text
+patchspy: command not found
+```
+
+On Windows it says that `patchspy` is not recognized.
+
 The `patchspy` command may not be on your `PATH`, or it may have been installed
-for a different Python environment. Install it with the Python interpreter you
-intend to use:
+for a different Python. Install it with the Python you intend to use, then run
+it through that same Python:
 
 ```console
 python -m pip install https://github.com/ScriptKittenss/patchspy/archive/main.zip
+python -m patchspy old.exe new.exe
 ```
 
-You can run patchspy through that same interpreter without relying on the
-standalone command being on your `PATH`. From the repository root, try:
-
-```console
-python -m patchspy examples/notes-1.exe examples/notes-2.exe
-```
-
-For your own comparison, replace the example paths with paths to your two
-program files.
+Replace `old.exe` and `new.exe` with the paths to your two program files.
 
 ## Input is not a supported program
 
