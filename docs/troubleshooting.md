@@ -19,7 +19,7 @@ If it is older than 3.10, install a newer Python, then use it to install and
 run patchspy:
 
 ```console
-python -m pip install https://github.com/ScriptKittenss/patchspy/archive/main.zip
+python -m pip install patchspy
 python -m patchspy old.exe new.exe
 ```
 
@@ -38,7 +38,7 @@ for a different Python. Install it with the Python you intend to use, then run
 it through that same Python:
 
 ```console
-python -m pip install https://github.com/ScriptKittenss/patchspy/archive/main.zip
+python -m pip install patchspy
 python -m patchspy old.exe new.exe
 ```
 
