@@ -32,8 +32,9 @@ patchspy = "patchspy.cli:main"
 [project.urls]
 Homepage = "https://scriptkittenss.github.io/patchspy/"
 Source = "https://github.com/ScriptKittenss/patchspy"
-Issues = "https://github.com/ScriptKittenss/patchspy/issues"
 Troubleshooting = "https://github.com/ScriptKittenss/patchspy/blob/main/docs/troubleshooting.md"
+Issues = "https://github.com/ScriptKittenss/patchspy/issues"
+Changelog = "https://github.com/ScriptKittenss/patchspy/releases"
 
 [tool.hatch.version]
 path = "src/patchspy/__init__.py"
