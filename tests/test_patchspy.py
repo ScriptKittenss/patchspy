@@ -198,3 +198,25 @@ def test_inside_real_git(tmp_path):
     if "Binary files" in shown:
         pytest.skip("this git does not run outside diff programs")
     assert "talk to the network" in shown
+
+
+def test_html_to_unwritable_path_is_a_clean_error(tmp_path, capsys):
+    bad = tmp_path / "no-such-folder" / "r.html"
+    assert cli.main([str(OLD), str(NEW), "--html", str(bad)]) == 2
+    err = capsys.readouterr().err
+    assert "cannot save" in err and "Traceback" not in err
+
+
+def test_json_and_html_both_happen(tmp_path, capsys):
+    page = tmp_path / "r.html"
+    assert cli.main([str(OLD), str(NEW), "--json", "--html", str(page)]) == 0
+    assert json.loads(capsys.readouterr().out)["identical"] is False
+    assert "talk to the network" in page.read_text(encoding="utf-8")
+
+
+def test_negative_top_and_context_are_rejected(capsys):
+    for flag in ("--top", "--context"):
+        with pytest.raises(SystemExit) as caught:
+            cli.main([str(OLD), str(NEW), flag, "-1"])
+        assert caught.value.code == 2
+    assert "cannot be negative" in capsys.readouterr().err
