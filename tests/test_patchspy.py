@@ -253,3 +253,21 @@ def test_elf_imports_skip_compiler_symbols(linux):
     assert "__cxa_finalize" not in imports
     assert not any(i.startswith("_ITM_") for i in imports)
     assert any("printf" in i or "memcpy" in i for i in imports)
+
+
+def test_ordinal_ws2_imports_count_as_network_power():
+    assert list(gained(set(), {"ws2_32!#23", "ws2_32!#4"})) == ["talk to the network"]
+    assert gained(set(), {"KERNEL32!#123"}) == {}
+
+
+def test_function_flag_reports_added_and_unchanged(capsys):
+    code = compare(load(OLD), load(NEW)).code
+    added = code.added[0]
+    assert cli.main([str(OLD), str(NEW), "-f", f"{added.addr:x}"]) == 0
+    assert "is new in this version" in capsys.readouterr().out
+    same = [f for f in load(NEW).functions
+            if f.addr not in {c.new.addr for c in code.changed} | {added.addr}][0]
+    assert cli.main([str(OLD), str(NEW), "-f", f"{same.addr:x}"]) == 0
+    assert "did not change" in capsys.readouterr().out
+    assert cli.main([str(OLD), str(NEW), "-f", "no_such_function"]) == 0
+    assert "No function matches" in capsys.readouterr().out
