@@ -12,7 +12,7 @@ from pathlib import Path
 from rich.console import Console
 
 from . import __version__
-from .loader import NotAProgram, load
+from .loader import NotAProgram, clean, load
 from .report import as_dict, compare, show
 
 EPILOG = """examples:
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
             with ThreadPoolExecutor(2) as pool:
                 old, new = pool.map(lambda p: load(p, not args.no_code), (args.old, args.new))
         if shown_name:
-            old.name = new.name = shown_name
+            old.name = new.name = clean(shown_name)
         with err.status("Comparing..."):
             rep = compare(old, new, not args.no_code, args.exact)
     except (OSError, NotAProgram) as e:
