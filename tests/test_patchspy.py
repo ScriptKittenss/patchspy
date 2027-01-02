@@ -271,3 +271,9 @@ def test_function_flag_reports_added_and_unchanged(capsys):
     assert "did not change" in capsys.readouterr().out
     assert cli.main([str(OLD), str(NEW), "-f", "no_such_function"]) == 0
     assert "No function matches" in capsys.readouterr().out
+
+
+def test_top_zero_prints_no_table(capsys):
+    assert cli.main([str(OLD), str(NEW), "--top", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "changed" in out and "sub_140001130" not in out
