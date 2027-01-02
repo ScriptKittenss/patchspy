@@ -148,6 +148,15 @@ def show(rep: Report, out: Console, top: int = 3, context: int = 3, limit: int =
 def _facts(rep: Report, out: Console, items: int) -> None:
     if rep.old.signed and rep.new.signed is False:
         out.print("\n[bold yellow]! The old file was signed, the new one is not.[/]")
+    if rep.old.overlay != rep.new.overlay:
+        out.print(f"\n[bold yellow]! Data glued on after the program: "
+                  f"{size_text(rep.old.overlay)} -> {size_text(rep.new.overlay)}.[/]",
+                  highlight=False)
+    if rep.sections:
+        out.print("\n[bold]Sections[/]", highlight=False)
+        for name, a, b in rep.sections[:items]:
+            out.print(Text(f"  {name}  {size_text(a)} -> {size_text(b)}", DIM),
+                      highlight=False, no_wrap=True, overflow="ellipsis")
     if rep.gained:
         out.print("\n[bold]It can now[/]")
         for what, how in rep.gained.items():
@@ -333,7 +342,8 @@ def as_dict(rep: Report) -> dict:
 
     def program(p: Program) -> dict:
         return {"file": p.name, "sha256": p.sha256, "size": p.size, "kind": p.kind,
-                "arch": p.arch, "version": p.version, "signed": p.signed}
+                "arch": p.arch, "version": p.version, "signed": p.signed,
+                "overlay": p.overlay, "note": p.note}
 
     def pair(d: tuple[list[str], list[str]]) -> dict:
         return {"added": d[0], "removed": d[1]}
