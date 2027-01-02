@@ -238,3 +238,18 @@ def test_duplicate_section_names_add_up():
 
     rep = compare(prog([100, 50]), prog([100, 80]), code=False)
     assert rep.sections == [(".text", 150, 180)]
+
+
+def test_section_at_sees_sections_added_later():
+    p = Program(path=OLD, kind="PE", arch="x64")
+    p.sections = [Section(".text", 0x1000, b"\x90" * 16, True, 16)]
+    assert p.section_at(0x1000).name == ".text"
+    p.sections.append(Section(".data", 0x2000, b"\x00" * 16, False, 16))
+    assert p.section_at(0x2000).name == ".data"
+
+
+def test_elf_imports_skip_compiler_symbols(linux):
+    imports = load(linux / "old").imports
+    assert "__cxa_finalize" not in imports
+    assert not any(i.startswith("_ITM_") for i in imports)
+    assert any("printf" in i or "memcpy" in i for i in imports)
