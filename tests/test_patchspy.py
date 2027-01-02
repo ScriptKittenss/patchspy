@@ -304,3 +304,12 @@ def test_section_size_changes_are_shown(capsys):
     show(rep, Console(width=100))
     out = capsys.readouterr().out
     assert "Sections" in out and ".text" in out
+
+@pytest.mark.parametrize("section,packer", [(b".vmp0\0\0\0", "VMProtect"),
+                                            (b"UPX0\0\0\0\0", "UPX"),
+                                            (b".aspack\0", "ASPack")])
+def test_known_packers_are_named(tmp_path, section, packer):
+    data = NEW.read_bytes().replace(b".text\0\0\0", section, 1)
+    packed = tmp_path / "packed.exe"
+    packed.write_bytes(data)
+    assert packer in load(packed).note
