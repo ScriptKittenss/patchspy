@@ -8,7 +8,7 @@
 
 **See what an update really changed inside a program.** Compare two versions of an `.exe`, a `.dll` or a Linux program from the command line. Like `git diff`, but for binaries.
 
-![patchspy comparing two versions of a small app: the new one can talk to the network, and one function got a new check](docs/demo.gif)
+![patchspy comparing two versions of a small app: the new one can talk to the network, and one function got a new check](https://raw.githubusercontent.com/ScriptKittenss/patchspy/main/docs/demo.gif)
 
 ```
 pip install https://github.com/ScriptKittenss/patchspy/archive/main.zip
@@ -17,7 +17,7 @@ patchspy old.exe new.exe
 
 You need Python 3.10 or newer. No Ghidra, no IDA, no source code. patchspy only reads the two files, it never runs them.
 
-Having trouble installing or running patchspy? See the [Troubleshooting Guide](docs/troubleshooting.md).
+Having trouble installing or running patchspy? See the [Troubleshooting Guide](https://github.com/ScriptKittenss/patchspy/blob/main/docs/troubleshooting.md).
 
 ## What it tells you
 
@@ -30,7 +30,7 @@ Having trouble installing or running patchspy? See the [Troubleshooting Guide](d
 
 In September 2023 a bug in the WebP image library (CVE-2023-4863) was being used in real attacks. [Pillow 10.0.1](https://pillow.readthedocs.io/en/stable/releasenotes/10.0.1.html) shipped the fix. So what did it change? Take the Windows file from the version before and the version after, with no names and no source code:
 
-![patchspy output: 18 of 985 functions changed, and the first one listed has 3 new checks](docs/zero-day.png)
+![patchspy output: 18 of 985 functions changed, and the first one listed has 3 new checks](https://raw.githubusercontent.com/ScriptKittenss/patchspy/main/docs/zero-day.png)
 
 967 functions are the same and 18 changed. The first one in the list is `VP8LBuildHuffmanTable`. It now works out how much room the table needs, checks that it fits, and asks for more memory if it does not. That check is the fix ([see the source](https://github.com/webmproject/libwebp/blob/v1.3.2/src/utils/huffman_utils.c)).
 
@@ -50,7 +50,7 @@ A `.whl` file is a zip. Take `PIL/_webp.cp311-win_amd64.pyd` out of each one and
 | `patchspy old.dll new.dll --all` | every changed function in full |
 | `patchspy old.dll new.dll -f 180031360` | one function, by address or name |
 | `patchspy old.exe new.exe --html report.html` | a page you can share |
-| `patchspy old.exe new.exe --json` | everything as data, for scripts ([all fields](docs/json.md)) |
+| `patchspy old.exe new.exe --json` | everything as data, for scripts ([all fields](https://github.com/ScriptKittenss/patchspy/blob/main/docs/json.md)) |
 | `patchspy old.exe new.exe --exit-code` | exit 1 when the files differ, 0 when they are the same |
 | `patchspy old.exe new.exe --no-code` | skip the code, for very big files |
 
