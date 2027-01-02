@@ -283,3 +283,24 @@ def test_escape_codes_in_file_names_are_removed(tmp_path, capsys):
     evil.write_bytes(NEW.read_bytes())
     assert cli.main([str(OLD), str(evil)]) == 0
     assert "\x1b[31m" not in capsys.readouterr().out
+
+def test_overlay_is_reported(tmp_path, capsys):
+    glued = tmp_path / "glued.exe"
+    glued.write_bytes(NEW.read_bytes() + b"X" * 4096)
+    assert load(glued).overlay == 4096
+    assert load(NEW).overlay == 0
+    assert cli.main([str(NEW), str(glued), "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["new"]["overlay"] == 4096 and "note" in out["new"]
+    assert cli.main([str(NEW), str(glued)]) == 0
+    assert "glued on after the program" in capsys.readouterr().out
+
+
+def test_section_size_changes_are_shown(capsys):
+    from rich.console import Console
+    from patchspy.report import show
+    rep = compare(load(OLD), load(NEW))
+    rep.sections = [(".text", 1024, 2048)]
+    show(rep, Console(width=100))
+    out = capsys.readouterr().out
+    assert "Sections" in out and ".text" in out
