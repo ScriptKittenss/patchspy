@@ -315,3 +315,17 @@ def test_known_packers_are_named(tmp_path, section, packer):
     packed = tmp_path / "packed.exe"
     packed.write_bytes(data)
     assert packer in load(packed).note
+
+
+def test_overlapping_and_replaced_sections():
+    p = Program(path=OLD, kind="PE", arch="x64")
+    p.sections = [Section(".big", 0x1000, b"A" * 0x2000, False, 0x2000),
+                  Section(".small", 0x1800, b"B" * 0x100, False, 0x100)]
+    assert p.section_at(0x1A00).name == ".big"  # inside .big, past .small
+    assert p.read(0x1A00, 4) == b"AAAA"
+    p.sections = [Section(".a", 0x1000, b"A" * 16, False, 16),
+                  Section(".b", 0x1010, b"B" * 16, False, 16)]
+    assert p.read(0x100C, 8) == b"AAAABBBB"  # spans two touching sections
+    p.sections[0] = Section(".c", 0x3000, b"C" * 16, False, 16)
+    assert p.section_at(0x3000).name == ".c"
+    assert p.section_at(0x1000) is None
