@@ -62,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         shown_name = argv.pop()
     args = parser().parse_args(argv)
+    if args.top < 0 or args.context < 0:
+        parser().error("--top and --context cannot be negative")
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper) and (stream.encoding or "").lower() != "utf-8":
             stream.reconfigure(encoding="utf-8")  # older Windows consoles
@@ -80,22 +82,43 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         json.dump(as_dict(rep), sys.stdout, indent=2)
         print()
+        if args.html and not _save_html(rep, args, err):
+            return 2
         return 1 if args.exit_code and not rep.identical else 0
     everything = args.all or bool(args.function)
     options = {
-        "top": 10**6 if args.all else max(args.top, 0),
-        "context": max(args.context, 0),
+        "top": 10**6 if args.all else args.top,
+        "context": args.context,
         "limit": 10**9 if everything else 24,
         "only": args.function,
         "items": 10**6 if args.all else 8,
     }
     show(rep, Console(), **options)
-    if args.html:
-        page = Console(record=True, file=io.StringIO(), width=120, force_terminal=True)
-        show(rep, page, **options)
-        Path(args.html).write_text(page.export_html(theme=_theme()), encoding="utf-8")
-        err.print(f"Saved {args.html}", highlight=False, markup=False)
+    if args.html and not _save_html(rep, args, err, options):
+        return 2
     return 1 if args.exit_code and not rep.identical else 0
+
+
+def _save_html(rep, args, err: Console, options: dict | None = None) -> bool:
+    if options is None:
+        everything = args.all or bool(args.function)
+        options = {
+            "top": 10**6 if args.all else args.top,
+            "context": args.context,
+            "limit": 10**9 if everything else 24,
+            "only": args.function,
+            "items": 10**6 if args.all else 8,
+        }
+    page = Console(record=True, file=io.StringIO(), width=120, force_terminal=True)
+    show(rep, page, **options)
+    try:
+        Path(args.html).write_text(page.export_html(theme=_theme()), encoding="utf-8")
+    except OSError as e:
+        err.print(f"patchspy: cannot save {args.html}: {e.strerror or e}",
+                  style="red", highlight=False, markup=False)
+        return False
+    err.print(f"Saved {args.html}", highlight=False, markup=False)
+    return True
 
 
 _NOTHING = ("/dev/null", "nul", "NUL")
