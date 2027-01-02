@@ -81,14 +81,16 @@ def fill_gaps(prog: Program) -> None:
     targets: set[int] = set()
     code = [s for s in prog.sections if s.code and not s.name.startswith(".plt")]
     for s in code:
-        # E8 is "call": read every candidate and keep the ones that land in code
-        at = s.data.find(b"\xe8")
-        while at != -1 and at + 5 <= len(s.data):
-            rel = int.from_bytes(s.data[at + 1 : at + 5], "little", signed=True)
-            to = s.addr + at + 5 + rel
-            if s.addr <= to < s.end:
-                targets.add(to)
-            at = s.data.find(b"\xe8", at + 1)
+        # E8 is "call": read every candidate and keep the ones that land in code.
+        # A crafted section can hold a million of them, so keep this loop lean.
+        data, base, end, add = s.data, s.addr, s.end, targets.add
+        find, from_bytes = data.find, int.from_bytes
+        at = find(b"\xe8")
+        while at != -1 and at + 5 <= len(data):
+            to = base + at + 5 + from_bytes(data[at + 1 : at + 5], "little", signed=True)
+            if base <= to < end:
+                add(to)
+            at = find(b"\xe8", at + 1)
     known = set(prog.names)
     ordered = sorted(targets | known)
     covered = sorted(c for f in prog.functions for c in f.chunks)
