@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from patchspy import cli
-from patchspy.loader import NotAProgram, clean, load
+from patchspy.loader import NotAProgram, Program, Section, clean, load
 from patchspy.match import Matcher
 from patchspy.powers import gained
 from patchspy.report import compare
@@ -220,3 +220,21 @@ def test_negative_top_and_context_are_rejected(capsys):
             cli.main([str(OLD), str(NEW), flag, "-1"])
         assert caught.value.code == 2
     assert "cannot be negative" in capsys.readouterr().err
+
+
+def test_pe_vs_elf_code_is_not_compared(linux, capsys):
+    rep = compare(load(OLD), load(linux / "old"))
+    assert rep.code is None
+    assert cli.main([str(OLD), str(linux / "old")]) == 0
+    assert "different kinds of program" in capsys.readouterr().out
+
+
+def test_duplicate_section_names_add_up():
+    def prog(sizes):
+        p = Program(path=OLD, kind="PE", arch="x64")
+        p.sections = [Section(".text", 0x1000 + i * 0x1000, b"", True, n)
+                      for i, n in enumerate(sizes)]
+        return p
+
+    rep = compare(prog([100, 50]), prog([100, 80]), code=False)
+    assert rep.sections == [(".text", 150, 180)]
