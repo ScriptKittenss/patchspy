@@ -62,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         shown_name = argv.pop()
     args = parser().parse_args(argv)
+    if args.html and Path(args.html).resolve() in (
+            Path(args.old).resolve(), Path(args.new).resolve()):
+        parser().error("--html would overwrite one of the programs being compared")
     if args.top < 0 or args.context < 0:
         parser().error("--top and --context cannot be negative")
     for stream in (sys.stdout, sys.stderr):

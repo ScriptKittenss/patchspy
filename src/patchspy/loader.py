@@ -128,10 +128,16 @@ class Program:
         for s in self.sections:
             if s.code or s.name in _NOT_TEXT:
                 continue
+            # Collect raw bytes first: a data section can hold the same
+            # string a million times, and one run can be megabytes long.
+            raw_ended: set[bytes] = set()
+            raw_loose: set[bytes] = set()
             for m in _ASCII.finditer(s.data):
                 last = s.data[m.end() : m.end() + 1] in (b"\0", b"\n", b"\r", b"\t")
-                (ended if last else loose).add(m.group().decode("ascii"))
-            ended.update(m.decode("utf-16-le") for m in _WIDE.findall(s.data))
+                (raw_ended if last else raw_loose).add(m.group()[:1000])
+            ended.update(b.decode("ascii") for b in raw_ended)
+            loose.update(b.decode("ascii") for b in raw_loose)
+            ended.update(m[:2000].decode("utf-16-le") for m in set(_WIDE.findall(s.data)))
         return ended, loose
 
 
@@ -174,7 +180,13 @@ def load(path: str | Path, code: bool = True) -> Program:
         from .code import fill_gaps
 
         fill_gaps(prog)
-    prog.functions.sort(key=lambda f: f.addr)
+    # Two entries at one address (damaged tables do this) would be
+    # counted twice and paired with the same partner: keep the largest.
+    by_addr: dict[int, Function] = {}
+    for f in prog.functions:
+        if f.addr not in by_addr or f.size > by_addr[f.addr].size:
+            by_addr[f.addr] = f
+    prog.functions = sorted(by_addr.values(), key=lambda f: f.addr)
     return prog
 
 
