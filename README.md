@@ -1,5 +1,11 @@
 # patchspy
 
+[![tests](https://github.com/ScriptKittenss/patchspy/actions/workflows/tests.yml/badge.svg)](https://github.com/ScriptKittenss/patchspy/actions/workflows/tests.yml)
+[![python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![license](https://img.shields.io/github/license/ScriptKittenss/patchspy)](LICENSE)
+
+**New to open source?** Pick a [good first issue](https://github.com/ScriptKittenss/patchspy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+
 **See what an update really changed inside a program.** Compare two versions of an `.exe`, a `.dll` or a Linux program from the command line. Like `git diff`, but for binaries.
 
 ![patchspy comparing two versions of a small app: the new one can talk to the network, and one function got a new check](docs/demo.gif)
