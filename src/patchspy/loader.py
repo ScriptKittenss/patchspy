@@ -143,13 +143,13 @@ def clean(raw: bytes | str) -> str:
 def load(path: str | Path, code: bool = True) -> Program:
     path = Path(path)
     data = path.read_bytes()
-    prog = Program(path=path, name=path.name, size=len(data), sha256=hashlib.sha256(data).hexdigest())
+    prog = Program(path=path, name=clean(path.name), size=len(data), sha256=hashlib.sha256(data).hexdigest())
     if data[:2] == b"MZ":
         _load_pe(prog, data, code)
     elif data[:4] == b"\x7fELF":
         _load_elf(prog, code)
     else:
-        raise NotAProgram(f"{path.name} is not a Windows (PE) or Linux (ELF) program")
+        raise NotAProgram(f"{clean(path.name)} is not a Windows (PE) or Linux (ELF) program")
     if not prog.note:
         prog.note = _why_not(prog)
     if prog.note:
@@ -187,7 +187,7 @@ def _load_pe(prog: Program, data: bytes, code: bool) -> None:
     try:
         pe = pefile.PE(data=data, fast_load=True)
     except pefile.PEFormatError as e:
-        raise NotAProgram(f"{prog.path.name} is not a readable Windows program ({e})") from None
+        raise NotAProgram(f"{clean(prog.path.name)} is not a readable Windows program ({e})") from None
     entry = pefile.DIRECTORY_ENTRY
     pe.parse_data_directories(
         directories=[
@@ -339,7 +339,7 @@ def _load_elf(prog: Program, code: bool) -> None:
         except NotAProgram:
             raise
         except (ELFError, struct.error, ValueError, OSError, MemoryError) as e:
-            raise NotAProgram(f"{prog.path.name} is not a readable ELF file ({e})") from None
+            raise NotAProgram(f"{clean(prog.path.name)} is not a readable ELF file ({e})") from None
 
 
 def _read_elf(prog: Program, elf, code: bool) -> None:
