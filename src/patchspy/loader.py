@@ -53,6 +53,7 @@ class Program:
     name: str = ""
     note: str = ""  # why the code cannot be compared, if it cannot
     signed: bool | None = None
+    overlay: int = 0  # bytes glued on after the program itself
     sections: list[Section] = field(default_factory=list)
     imports: set[str] = field(default_factory=set)
     libraries: set[str] = field(default_factory=set)
@@ -233,6 +234,12 @@ def _load_pe(prog: Program, data: bytes, code: bool) -> None:
         return (table[i].VirtualAddress, table[i].Size) if i < len(table) else (0, 0)
 
     prog.signed = bool(directory(4)[1])
+    raw_end = max((s.PointerToRawData + s.SizeOfRawData for s in pe.sections), default=0)
+    cert_at, cert_size = directory(4)  # file offset, not RVA, for certificates
+    if cert_at >= raw_end and cert_size:
+        prog.overlay = max(0, cert_at - raw_end) + max(0, prog.size - cert_at - cert_size)
+    else:
+        prog.overlay = max(0, prog.size - raw_end)
     if directory(14)[1]:
         prog.note = (
             "This is a .NET program. patchspy reads machine code only, "
@@ -352,7 +359,7 @@ def _read_elf(prog: Program, elf, code: bool) -> None:
         elf["e_machine"], str(elf["e_machine"])
     )
     if elf["e_type"] == "ET_REL":
-        raise NotAProgram(f"{prog.path.name} is an object file, patchspy needs the linked program")
+        raise NotAProgram(f"{clean(prog.path.name)} is an object file, patchspy needs the linked program")
     loads = [s for s in elf.iter_segments() if s["p_type"] == "PT_LOAD"]
     if loads:
         prog.base = min(s["p_vaddr"] for s in loads)
@@ -404,6 +411,12 @@ def _read_elf(prog: Program, elf, code: bool) -> None:
                 Section("segment", seg["p_vaddr"], seg.data(), bool(seg["p_flags"] & 1),
                         seg["p_filesz"])
             )
+    ends = [sec["sh_offset"] + sec["sh_size"] for sec in elf.iter_sections()
+            if sec["sh_type"] != "SHT_NOBITS"]
+    ends += [s["p_offset"] + s["p_filesz"] for s in elf.iter_segments()]
+    if elf["e_shoff"]:
+        ends.append(elf["e_shoff"] + elf["e_shnum"] * elf["e_shentsize"])
+    prog.overlay = max(0, prog.size - max(ends, default=0))
     if not (code and prog.bits):
         return
     for addr, end in _eh_frame(elf):
