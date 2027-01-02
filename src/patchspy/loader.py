@@ -68,21 +68,36 @@ class Program:
         return {"x64": 64, "x86": 32}.get(self.arch, 0)
 
     def section_at(self, addr: int) -> Section | None:
-        if getattr(self, "_starts_for", None) != len(self.sections):
+        # Rebuild when the list changes in any way, not only in length:
+        # replacing a section in place must not leave a stale index.
+        key = tuple(id(s) for s in self.sections)
+        if getattr(self, "_starts_for", None) != key:
             self.sections.sort(key=lambda s: s.addr)
             self._starts = [s.addr for s in self.sections]
-            self._starts_for = len(self.sections)
+            self._starts_for = tuple(id(s) for s in self.sections)
         i = bisect.bisect_right(self._starts, addr) - 1
-        if i >= 0 and addr < self.sections[i].end:
-            return self.sections[i]
+        # Sections can overlap (a small one inside a big one): walk back
+        # until a section that really contains the address is found.
+        while i >= 0:
+            if addr < self.sections[i].end:
+                return self.sections[i]
+            i -= 1
         return None
 
     def read(self, addr: int, count: int) -> bytes:
-        s = self.section_at(addr)
-        if s is None:
-            return b""
-        at = addr - s.addr
-        return s.data[at : at + count]
+        out = bytearray()
+        while count > 0:
+            s = self.section_at(addr)
+            if s is None:
+                break
+            at = addr - s.addr
+            take = min(count, len(s.data) - at)
+            if take <= 0:
+                break
+            out += s.data[at : at + take]
+            addr += take
+            count -= take
+        return bytes(out)
 
     def contains(self, addr: int) -> bool:
         return self.base <= addr < self.base + self.span
