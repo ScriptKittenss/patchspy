@@ -180,11 +180,17 @@ def _code(rep: Report, out: Console, top: int, context: int, limit: int, only: s
     changed = code.changed
     if only:
         wanted = only.lower().removeprefix("sub_").removeprefix("0x")
-        changed = [
-            c for c in changed
-            if wanted in (f"{c.old.addr:x}", f"{c.new.addr:x}")
-            or only in (c.old.name, c.new.name)
-        ]
+        # A new function can sit at an address a changed function used to
+        # have; the new side wins, so -f never shows the wrong function.
+        if any(wanted == f"{f.addr:x}" or only == f.name for f in code.added):
+            changed = []
+        else:
+            by_new = [c for c in changed
+                      if wanted == f"{c.new.addr:x}" or only == c.new.name]
+            changed = by_new or [
+                c for c in changed
+                if wanted == f"{c.old.addr:x}" or only == c.old.name
+            ]
         if not changed:
             _only_other(rep, out, only)
             return
