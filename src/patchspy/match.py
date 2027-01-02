@@ -62,6 +62,12 @@ def _likeness(a: Counter, b: Counter) -> float:
 class Matcher:
     def __init__(self, old: Program, new: Program, exact: bool = False):
         self.exact = exact
+        for prog in (old, new):  # one entry per address, largest wins
+            by_addr: dict[int, Function] = {}
+            for f in prog.functions:
+                if f.addr not in by_addr or f.size > by_addr[f.addr].size:
+                    by_addr[f.addr] = f
+            prog.functions = sorted(by_addr.values(), key=lambda f: f.addr)
         self.old, self.new = Reader(old), Reader(new)
         self.to_new: dict[int, Function] = {}
         self.to_old: dict[int, Function] = {}
