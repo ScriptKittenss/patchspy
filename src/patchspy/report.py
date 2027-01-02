@@ -73,13 +73,17 @@ def compare(old: Program, new: Program, code: bool = True, exact: bool = False) 
     rep.exports = _delta(old.exports, new.exports)
     added, removed = _text_delta(old.strings(), new.strings())
     rep.strings = (_worth_reading(added, new), _worth_reading(removed, old))
-    sizes_a = {s.name: s.size for s in old.sections}
-    sizes_b = {s.name: s.size for s in new.sections}
+    sizes_a: dict[str, int] = {}
+    sizes_b: dict[str, int] = {}
+    for s in old.sections:  # duplicate names (two .text) add up, not overwrite
+        sizes_a[s.name] = sizes_a.get(s.name, 0) + s.size
+    for s in new.sections:
+        sizes_b[s.name] = sizes_b.get(s.name, 0) + s.size
     for name in dict.fromkeys([*sizes_a, *sizes_b]):
         if sizes_a.get(name, 0) != sizes_b.get(name, 0):
             rep.sections.append((name, sizes_a.get(name, 0), sizes_b.get(name, 0)))
     rep.gained = gained(old.imports, new.imports)
-    if code and old.arch == new.arch and not (old.note or new.note):
+    if code and old.kind == new.kind and old.arch == new.arch and not (old.note or new.note):
         rep.code = compare_code(old, new, exact)
     return rep
 
@@ -126,7 +130,10 @@ def show(rep: Report, out: Console, top: int = 3, context: int = 3, limit: int =
     if rep.identical:
         out.print("\nThe two files are exactly the same.", style="bold")
         return
-    if old.arch != new.arch:
+    if old.kind != new.kind:
+        out.print(f"\nThese are different kinds of program ({old.kind} and {new.kind}), "
+                  "so the code is not compared.", style="yellow")
+    elif old.arch != new.arch:
         out.print(f"\nThese are builds for different chips ({old.arch} and {new.arch}), "
                   "so the code is not compared.", style="yellow")
     elif old.note or new.note:
