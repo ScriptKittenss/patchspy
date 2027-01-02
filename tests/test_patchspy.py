@@ -329,3 +329,37 @@ def test_overlapping_and_replaced_sections():
     p.sections[0] = Section(".c", 0x3000, b"C" * 16, False, 16)
     assert p.section_at(0x3000).name == ".c"
     assert p.section_at(0x1000) is None
+
+
+def test_html_must_not_overwrite_an_input(tmp_path, capsys):
+    victim = tmp_path / "victim.exe"
+    victim.write_bytes(NEW.read_bytes())
+    with pytest.raises(SystemExit) as caught:
+        cli.main([str(OLD), str(victim), "--html", str(victim)])
+    assert caught.value.code == 2
+    assert victim.read_bytes()[:2] == b"MZ"
+    assert "overwrite" in capsys.readouterr().err
+
+
+def test_huge_string_runs_are_capped():
+    p = Program(path=OLD, kind="PE", arch="x64")
+    p.sections = [Section(".rdata", 0x1000, b"A" * 5_000_000, False, 5_000_000)]
+    ended, loose = p.strings()
+    assert all(len(s) <= 1000 for s in ended | loose)
+
+
+def test_duplicate_function_addresses_count_once():
+    def prog(funcs):
+        p = Program(path=OLD, kind="PE", arch="x64", base=0x140000000, span=0x10000)
+        p.sections = [Section(".text", 0x140001000,
+                              b"\x55\x48\x89\xe5\x31\xc0\x5d\xc3" * 50, True, 400)]
+        p.functions = funcs
+        return p
+
+    from patchspy.loader import Function
+    dup = [Function(0x140001000, [(0x140001000, 0x140001008)]),
+           Function(0x140001000, [(0x140001000, 0x140001020)])]
+    one = [Function(0x140001000, [(0x140001000, 0x140001008)])]
+    code = compare(prog(dup), prog(one)).code
+    assert code.same + len(code.changed) + len(code.removed) == 1
+    assert code.same + len(code.changed) + len(code.added) == 1
