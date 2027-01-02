@@ -186,7 +186,7 @@ def _code(rep: Report, out: Console, top: int, context: int, limit: int, only: s
             or only in (c.old.name, c.new.name)
         ]
         if not changed:
-            out.print(f"\nNo changed function matches {only}.", style="yellow")
+            _only_other(rep, out, only)
             return
     else:
         line = Text.assemble(
@@ -205,6 +205,31 @@ def _code(rep: Report, out: Console, top: int, context: int, limit: int, only: s
     if not only and top and hidden > 0:
         out.print(f"\n{_plural(hidden, 'more changed function')}. "
                   "Use --all to see every one, or -f ADDRESS for one.", style=DIM, highlight=False)
+
+
+def _only_other(rep: Report, out: Console, only: str) -> None:
+    """-f for a function that is new, gone, or unchanged: say which."""
+    code = rep.code
+    wanted = only.lower().removeprefix("sub_").removeprefix("0x")
+
+    def hit(f: Function) -> bool:
+        return wanted == f"{f.addr:x}" or only == f.name
+
+    for group, words in ((code.added, "is new in this version"),
+                         (code.removed, "was removed in this version")):
+        for f in group:
+            if hit(f):
+                uses = rep.uses(f) if group is code.added else []
+                line = f"\n{label(f)} {words} ({size_text(f.size)})."
+                if uses:
+                    line += " Uses " + ", ".join(uses) + "."
+                out.print(line, style="yellow", highlight=False)
+                return
+    for f in (*rep.new.functions, *rep.old.functions):
+        if hit(f):
+            out.print(f"\n{label(f)} did not change.", style="yellow", highlight=False)
+            return
+    out.print(f"\nNo function matches {only}.", style="yellow", highlight=False)
 
 
 def _what(c: Change) -> Text:
