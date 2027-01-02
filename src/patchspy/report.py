@@ -203,7 +203,7 @@ def _code(rep: Report, out: Console, top: int, context: int, limit: int, only: s
             (f"{code.same:,} the same", DIM),
         )
         out.print(line)
-        if changed or code.added or code.removed:
+        if top and (changed or code.added or code.removed):
             _table(rep, out, max(top, 10))
     for c in changed[: None if only else top]:
         _diff(rep, out, c, context, limit)
