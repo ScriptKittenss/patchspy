@@ -163,11 +163,20 @@ def load(path: str | Path, code: bool = True) -> Program:
     return prog
 
 
+# Section names packers leave behind (Detect It Easy signatures).
+_PACKERS = (("UPX", "UPX"), (".vmp", "VMProtect"), (".themida", "Themida"),
+            (".aspack", "ASPack"), (".adata", "ASPack"), ("MPRESS", "MPRESS"),
+            (".petite", "Petite"), ("PECompact", "PECompact"), (".nsp", "NsPack"),
+            (".enigma", "Enigma Protector"))
+
+
 def _why_not(prog: Program) -> str:
     if not prog.bits:
         return f"Code is compared for x86 and x64 only, and this is {prog.arch}."
-    if any(s.name.startswith("UPX") for s in prog.sections):
-        return "This file is packed with UPX. Unpack both files first (upx -d) to compare the code."
+    for prefix, packer in _PACKERS:
+        if any(s.name.startswith(prefix) for s in prog.sections):
+            return (f"This file is packed with {packer}. Unpack both files first "
+                    "to compare the code.")
     code = [s for s in prog.sections if s.code and len(s.data) >= 4096]
     if code and all(_entropy(s.data) > 7.6 for s in code):
         return "The code in this file is packed or encrypted, so it cannot be compared."
