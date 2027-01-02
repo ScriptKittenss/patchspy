@@ -67,9 +67,10 @@ class Program:
         return {"x64": 64, "x86": 32}.get(self.arch, 0)
 
     def section_at(self, addr: int) -> Section | None:
-        if not hasattr(self, "_starts"):
+        if getattr(self, "_starts_for", None) != len(self.sections):
             self.sections.sort(key=lambda s: s.addr)
             self._starts = [s.addr for s in self.sections]
+            self._starts_for = len(self.sections)
         i = bisect.bisect_right(self._starts, addr) - 1
         if i >= 0 and addr < self.sections[i].end:
             return self.sections[i]
@@ -122,6 +123,13 @@ _ASCII_Z = re.compile(rb"([\t\n\r\x20-\x7e]{4,300})\0")
 _WIDE_Z = re.compile(rb"((?:[\t\n\r\x20-\x7e]\0){4,150})\0\0")
 _ASCII = re.compile(rb"[\x20-\x7e]{6,}")
 _WIDE = re.compile(rb"(?:[\x20-\x7e]\0){6,}")
+# Symbols every gcc/clang binary references; they say nothing about the program
+# and only inflate the import delta between builds.
+_COMPILER_SYMBOLS = {"__cxa_finalize", "__gmon_start__", "_Jv_RegisterClasses",
+                     "deregister_tm_clones", "register_tm_clones", "__do_global_dtors_aux",
+                     "frame_dummy", "__libc_csu_init", "__libc_csu_fini", "_init", "_fini",
+                     "__data_start", "data_start", "_edata", "_end", "__bss_start",
+                     "_IO_stdin_used", "__dso_handle", "_dl_relocate_static_pie"}
 _NOT_TEXT = {".reloc", ".pdata", ".xdata", ".eh_frame", ".eh_frame_hdr", ".rsrc", ".symtab",
              ".strtab", ".shstrtab", ".dynsym", ".dynstr", ".comment"}
 
@@ -371,7 +379,10 @@ def _read_elf(prog: Program, elf, code: bool) -> None:
                 name = clean(sym.name)
                 defined = sym["st_shndx"] != "SHN_UNDEF"
                 if sec.name == ".dynsym":
-                    (prog.exports if defined else prog.imports).add(name)
+                    if defined:
+                        prog.exports.add(name)
+                    elif name not in _COMPILER_SYMBOLS and not name.startswith("_ITM_"):
+                        prog.imports.add(name)
                 if defined and kind == "STT_FUNC":
                     addr = sym["st_value"]
                     prog.names.setdefault(addr, name)
