@@ -277,3 +277,9 @@ def test_top_zero_prints_no_table(capsys):
     assert cli.main([str(OLD), str(NEW), "--top", "0"]) == 0
     out = capsys.readouterr().out
     assert "changed" in out and "sub_140001130" not in out
+
+def test_escape_codes_in_file_names_are_removed(tmp_path, capsys):
+    evil = tmp_path / "evil\x1b[31m.exe"
+    evil.write_bytes(NEW.read_bytes())
+    assert cli.main([str(OLD), str(evil)]) == 0
+    assert "\x1b[31m" not in capsys.readouterr().out
