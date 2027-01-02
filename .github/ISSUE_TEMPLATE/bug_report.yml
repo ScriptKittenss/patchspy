@@ -1,0 +1,50 @@
+name: Bug report
+description: patchspy gave a wrong or confusing result
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The most useful bug report includes the two files you compared (or download links) and the `--json` output. That lets us reproduce the exact pair.
+  - type: input
+    id: version
+    attributes:
+      label: patchspy version
+      placeholder: "patchspy --version output"
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files compared
+      description: Names, sizes, and download links if you can share them. Do not upload anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: "patchspy old.exe new.exe --json"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What patchspy reported
+      description: Paste the output, ideally the --json output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 / Ubuntu 24.04 / macOS 15"
+    validations:
+      required: true
