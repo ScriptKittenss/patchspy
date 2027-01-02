@@ -73,13 +73,17 @@ def compare(old: Program, new: Program, code: bool = True, exact: bool = False) 
     rep.exports = _delta(old.exports, new.exports)
     added, removed = _text_delta(old.strings(), new.strings())
     rep.strings = (_worth_reading(added, new), _worth_reading(removed, old))
-    sizes_a = {s.name: s.size for s in old.sections}
-    sizes_b = {s.name: s.size for s in new.sections}
+    sizes_a: dict[str, int] = {}
+    sizes_b: dict[str, int] = {}
+    for s in old.sections:  # duplicate names (two .text) add up, not overwrite
+        sizes_a[s.name] = sizes_a.get(s.name, 0) + s.size
+    for s in new.sections:
+        sizes_b[s.name] = sizes_b.get(s.name, 0) + s.size
     for name in dict.fromkeys([*sizes_a, *sizes_b]):
         if sizes_a.get(name, 0) != sizes_b.get(name, 0):
             rep.sections.append((name, sizes_a.get(name, 0), sizes_b.get(name, 0)))
     rep.gained = gained(old.imports, new.imports)
-    if code and old.arch == new.arch and not (old.note or new.note):
+    if code and old.kind == new.kind and old.arch == new.arch and not (old.note or new.note):
         rep.code = compare_code(old, new, exact)
     return rep
 
@@ -126,7 +130,10 @@ def show(rep: Report, out: Console, top: int = 3, context: int = 3, limit: int =
     if rep.identical:
         out.print("\nThe two files are exactly the same.", style="bold")
         return
-    if old.arch != new.arch:
+    if old.kind != new.kind:
+        out.print(f"\nThese are different kinds of program ({old.kind} and {new.kind}), "
+                  "so the code is not compared.", style="yellow")
+    elif old.arch != new.arch:
         out.print(f"\nThese are builds for different chips ({old.arch} and {new.arch}), "
                   "so the code is not compared.", style="yellow")
     elif old.note or new.note:
@@ -173,13 +180,19 @@ def _code(rep: Report, out: Console, top: int, context: int, limit: int, only: s
     changed = code.changed
     if only:
         wanted = only.lower().removeprefix("sub_").removeprefix("0x")
-        changed = [
-            c for c in changed
-            if wanted in (f"{c.old.addr:x}", f"{c.new.addr:x}")
-            or only in (c.old.name, c.new.name)
-        ]
+        # A new function can sit at an address a changed function used to
+        # have; the new side wins, so -f never shows the wrong function.
+        if any(wanted == f"{f.addr:x}" or only == f.name for f in code.added):
+            changed = []
+        else:
+            by_new = [c for c in changed
+                      if wanted == f"{c.new.addr:x}" or only == c.new.name]
+            changed = by_new or [
+                c for c in changed
+                if wanted == f"{c.old.addr:x}" or only == c.old.name
+            ]
         if not changed:
-            out.print(f"\nNo changed function matches {only}.", style="yellow")
+            _only_other(rep, out, only)
             return
     else:
         line = Text.assemble(
@@ -198,6 +211,31 @@ def _code(rep: Report, out: Console, top: int, context: int, limit: int, only: s
     if not only and top and hidden > 0:
         out.print(f"\n{_plural(hidden, 'more changed function')}. "
                   "Use --all to see every one, or -f ADDRESS for one.", style=DIM, highlight=False)
+
+
+def _only_other(rep: Report, out: Console, only: str) -> None:
+    """-f for a function that is new, gone, or unchanged: say which."""
+    code = rep.code
+    wanted = only.lower().removeprefix("sub_").removeprefix("0x")
+
+    def hit(f: Function) -> bool:
+        return wanted == f"{f.addr:x}" or only == f.name
+
+    for group, words in ((code.added, "is new in this version"),
+                         (code.removed, "was removed in this version")):
+        for f in group:
+            if hit(f):
+                uses = rep.uses(f) if group is code.added else []
+                line = f"\n{label(f)} {words} ({size_text(f.size)})."
+                if uses:
+                    line += " Uses " + ", ".join(uses) + "."
+                out.print(line, style="yellow", highlight=False)
+                return
+    for f in (*rep.new.functions, *rep.old.functions):
+        if hit(f):
+            out.print(f"\n{label(f)} did not change.", style="yellow", highlight=False)
+            return
+    out.print(f"\nNo function matches {only}.", style="yellow", highlight=False)
 
 
 def _what(c: Change) -> Text:
