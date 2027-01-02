@@ -226,12 +226,15 @@ def _load_pe(prog: Program, data: bytes, code: bool) -> None:
     except pefile.PEFormatError as e:
         raise NotAProgram(f"{clean(prog.path.name)} is not a readable Windows program ({e})") from None
     entry = pefile.DIRECTORY_ENTRY
-    pe.parse_data_directories(
-        directories=[
-            entry[f"IMAGE_DIRECTORY_ENTRY_{n}"]
-            for n in ("IMPORT", "DELAY_IMPORT", "EXPORT", "RESOURCE")
-        ]
-    )
+    try:
+        pe.parse_data_directories(
+            directories=[
+                entry[f"IMAGE_DIRECTORY_ENTRY_{n}"]
+                for n in ("IMPORT", "DELAY_IMPORT", "EXPORT", "RESOURCE")
+            ]
+        )
+    except Exception:  # damaged directory tables: keep what parsed cleanly
+        pass
     prog.kind = "PE"
     prog.arch = {0x8664: "x64", 0x14C: "x86", 0xAA64: "arm64"}.get(
         pe.FILE_HEADER.Machine, hex(pe.FILE_HEADER.Machine)
@@ -312,7 +315,8 @@ def _coff_names(prog: Program, pe, data: bytes) -> None:
         if kind == 0x20 and 0 < section <= len(pe.sections):
             if raw[:4] == b"\0\0\0\0":
                 start = text + struct.unpack("<I", raw[4:])[0]
-                name = data[start : data.find(b"\0", start)]
+                stop = data.find(b"\0", start) if start < len(data) else -1
+                name = data[start:stop] if stop != -1 else b""
             else:
                 name = raw.rstrip(b"\0")
             addr = prog.base + pe.sections[section - 1].VirtualAddress + value
