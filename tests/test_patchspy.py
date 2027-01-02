@@ -278,6 +278,7 @@ def test_top_zero_prints_no_table(capsys):
     out = capsys.readouterr().out
     assert "changed" in out and "sub_140001130" not in out
 
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="escape is not a valid Windows file name")
 def test_escape_codes_in_file_names_are_removed(tmp_path, capsys):
     evil = tmp_path / "evil\x1b[31m.exe"
     evil.write_bytes(NEW.read_bytes())
@@ -298,6 +299,7 @@ def test_overlay_is_reported(tmp_path, capsys):
 
 def test_section_size_changes_are_shown(capsys):
     from rich.console import Console
+
     from patchspy.report import show
     rep = compare(load(OLD), load(NEW))
     rep.sections = [(".text", 1024, 2048)]
