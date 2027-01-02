@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from patchspy import cli
-from patchspy.loader import NotAProgram, clean, load
+from patchspy.loader import NotAProgram, Program, Section, clean, load
 from patchspy.match import Matcher
 from patchspy.powers import gained
 from patchspy.report import compare
@@ -198,3 +198,76 @@ def test_inside_real_git(tmp_path):
     if "Binary files" in shown:
         pytest.skip("this git does not run outside diff programs")
     assert "talk to the network" in shown
+
+
+def test_html_to_unwritable_path_is_a_clean_error(tmp_path, capsys):
+    bad = tmp_path / "no-such-folder" / "r.html"
+    assert cli.main([str(OLD), str(NEW), "--html", str(bad)]) == 2
+    err = capsys.readouterr().err
+    assert "cannot save" in err and "Traceback" not in err
+
+
+def test_json_and_html_both_happen(tmp_path, capsys):
+    page = tmp_path / "r.html"
+    assert cli.main([str(OLD), str(NEW), "--json", "--html", str(page)]) == 0
+    assert json.loads(capsys.readouterr().out)["identical"] is False
+    assert "talk to the network" in page.read_text(encoding="utf-8")
+
+
+def test_negative_top_and_context_are_rejected(capsys):
+    for flag in ("--top", "--context"):
+        with pytest.raises(SystemExit) as caught:
+            cli.main([str(OLD), str(NEW), flag, "-1"])
+        assert caught.value.code == 2
+    assert "cannot be negative" in capsys.readouterr().err
+
+
+def test_pe_vs_elf_code_is_not_compared(linux, capsys):
+    rep = compare(load(OLD), load(linux / "old"))
+    assert rep.code is None
+    assert cli.main([str(OLD), str(linux / "old")]) == 0
+    assert "different kinds of program" in capsys.readouterr().out
+
+
+def test_duplicate_section_names_add_up():
+    def prog(sizes):
+        p = Program(path=OLD, kind="PE", arch="x64")
+        p.sections = [Section(".text", 0x1000 + i * 0x1000, b"", True, n)
+                      for i, n in enumerate(sizes)]
+        return p
+
+    rep = compare(prog([100, 50]), prog([100, 80]), code=False)
+    assert rep.sections == [(".text", 150, 180)]
+
+
+def test_section_at_sees_sections_added_later():
+    p = Program(path=OLD, kind="PE", arch="x64")
+    p.sections = [Section(".text", 0x1000, b"\x90" * 16, True, 16)]
+    assert p.section_at(0x1000).name == ".text"
+    p.sections.append(Section(".data", 0x2000, b"\x00" * 16, False, 16))
+    assert p.section_at(0x2000).name == ".data"
+
+
+def test_elf_imports_skip_compiler_symbols(linux):
+    imports = load(linux / "old").imports
+    assert "__cxa_finalize" not in imports
+    assert not any(i.startswith("_ITM_") for i in imports)
+    assert any("printf" in i or "memcpy" in i for i in imports)
+
+
+def test_ordinal_ws2_imports_count_as_network_power():
+    assert list(gained(set(), {"ws2_32!#23", "ws2_32!#4"})) == ["talk to the network"]
+    assert gained(set(), {"KERNEL32!#123"}) == {}
+
+
+def test_function_flag_reports_added_and_unchanged(capsys):
+    code = compare(load(OLD), load(NEW)).code
+    added = code.added[0]
+    assert cli.main([str(OLD), str(NEW), "-f", f"{added.addr:x}"]) == 0
+    assert "is new in this version" in capsys.readouterr().out
+    same = [f for f in load(NEW).functions
+            if f.addr not in {c.new.addr for c in code.changed} | {added.addr}][0]
+    assert cli.main([str(OLD), str(NEW), "-f", f"{same.addr:x}"]) == 0
+    assert "did not change" in capsys.readouterr().out
+    assert cli.main([str(OLD), str(NEW), "-f", "no_such_function"]) == 0
+    assert "No function matches" in capsys.readouterr().out
