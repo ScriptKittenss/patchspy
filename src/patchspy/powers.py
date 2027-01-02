@@ -31,10 +31,28 @@ _POWERS: list[tuple[str, str]] = [
 POWERS = [(label, re.compile(rf"(?:.*!)?_*(?:{pattern})")) for label, pattern in _POWERS]
 
 
+# Ordinal-only imports (KERNEL32!#123) hide the name. ws2_32 ordinals are
+# stable and documented, so resolve those; other DLLs stay unknown.
+_WS2_32 = {1: "accept", 2: "bind", 3: "closesocket", 4: "connect", 5: "getpeername",
+           6: "getsockname", 7: "getsockopt", 11: "inet_addr", 12: "inet_ntoa",
+           13: "listen", 16: "recv", 17: "recvfrom", 18: "select", 19: "send",
+           20: "sendto", 21: "setsockopt", 22: "shutdown", 23: "socket",
+           52: "gethostbyname", 115: "WSAStartup", 116: "WSACleanup"}
+
+
+def _resolved(name: str) -> str:
+    dll, _, func = name.partition("!")
+    if func.startswith("#") and dll.lower() in ("ws2_32", "wsock32"):
+        known = _WS2_32.get(int(func[1:])) if func[1:].isdigit() else None
+        if known:
+            return f"{dll}!{known}"
+    return name
+
+
 def powers_of(imports: set[str]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for label, pattern in POWERS:
-        hits = sorted(i for i in imports if pattern.fullmatch(i))
+        hits = sorted(i for i in imports if pattern.fullmatch(_resolved(i)))
         if hits:
             found[label] = hits
     return found
